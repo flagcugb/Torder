@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use uuid::Uuid;
 
 use crate::db::attachment_repository::{
@@ -21,6 +21,7 @@ use crate::db::task_link_repository::TaskLinkRepository;
 use crate::db::task_repository::TaskRepository;
 use crate::db::Database;
 use crate::error::{RepositoryError, RepositoryResult};
+use crate::storage;
 use crate::models::{
     CreateAttachmentInput, CreateCalendarEventInput, CreateListInput, CreateRecurringRuleInput,
     CreateTaskInput, CreateTaskLinkInput, CreateWebLinkAttachmentInput, RecurringRule, Task,
@@ -34,6 +35,10 @@ const BACKUP_PACKAGE_FORMAT: &str = "torder-backup-package";
 const BACKUP_PACKAGE_VERSION: i64 = 1;
 const BACKUP_RETENTION_DEFAULT: i64 = 20;
 const BACKUP_RETENTION_KEY: &str = "backupRetentionCount";
+
+fn resolved_data_dir(app: &AppHandle) -> RepositoryResult<PathBuf> {
+    storage::resolve_data_dir_for_app(app)
+}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -158,7 +163,7 @@ struct ExportTaskLink {
     updated_at: String,
 }
 pub fn backup_database(app: &AppHandle, database: &Database) -> RepositoryResult<String> {
-    let data_dir = app.path().app_data_dir()?;
+    let data_dir = resolved_data_dir(app)?;
     let db_path = data_dir.join(DB_FILE_NAME);
     let backup_dir = data_dir.join(BACKUP_DIR_NAME);
     fs::create_dir_all(&backup_dir)?;
@@ -237,7 +242,7 @@ pub fn export_backup_package(
     database: &Database,
     destination: &str,
 ) -> RepositoryResult<String> {
-    let data_dir = app.path().app_data_dir()?;
+    let data_dir = resolved_data_dir(app)?;
     let db_path = data_dir.join(DB_FILE_NAME);
     if !db_path.is_file() {
         return Err(RepositoryError::Validation("database file is unavailable"));
@@ -524,7 +529,7 @@ pub fn export_tasks(
     database: &Database,
     format: &str,
 ) -> RepositoryResult<String> {
-    let data_dir = app.path().app_data_dir()?;
+    let data_dir = resolved_data_dir(app)?;
     let export_dir = data_dir.join("exports");
     fs::create_dir_all(&export_dir)?;
 
@@ -572,7 +577,7 @@ pub fn export_tasks(
 }
 
 pub fn list_backups(app: &AppHandle) -> RepositoryResult<Vec<String>> {
-    let backup_dir = app.path().app_data_dir()?.join(BACKUP_DIR_NAME);
+    let backup_dir = resolved_data_dir(app)?.join(BACKUP_DIR_NAME);
     if !backup_dir.exists() {
         return Ok(Vec::new());
     }
@@ -587,7 +592,7 @@ pub fn list_backups(app: &AppHandle) -> RepositoryResult<Vec<String>> {
 }
 
 pub fn restore_backup(app: &AppHandle, path: &str) -> RepositoryResult<()> {
-    let data_dir = app.path().app_data_dir()?;
+    let data_dir = resolved_data_dir(app)?;
     let backup_dir = data_dir.join(BACKUP_DIR_NAME);
     fs::create_dir_all(&backup_dir)?;
     // 这个入口来自 webview，且 tauri.conf.json 的 csp 为 null。
@@ -601,7 +606,7 @@ pub fn restore_backup(app: &AppHandle, path: &str) -> RepositoryResult<()> {
 }
 
 pub fn preview_backup_import(app: &AppHandle, path: &str) -> RepositoryResult<BackupImportPreview> {
-    let data_dir = app.path().app_data_dir()?;
+    let data_dir = resolved_data_dir(app)?;
     let backup_dir = data_dir.join(BACKUP_DIR_NAME);
     fs::create_dir_all(&backup_dir)?;
     let source = resolve_backup_path(&backup_dir, path)?;
@@ -678,7 +683,7 @@ pub fn import_migration_package(
     path: &str,
     mode: ImportMode,
 ) -> RepositoryResult<BackupImportResult> {
-    let data_dir = app.path().app_data_dir()?;
+    let data_dir = resolved_data_dir(app)?;
     let backup_dir = data_dir.join(BACKUP_DIR_NAME);
     fs::create_dir_all(&backup_dir)?;
     let source = resolve_user_selected_backup(path)?;
@@ -727,7 +732,7 @@ pub fn import_backup_selection(
         return Err(RepositoryError::Validation("nothing selected to import"));
     }
 
-    let data_dir = app.path().app_data_dir()?;
+    let data_dir = resolved_data_dir(app)?;
     let backup_dir = data_dir.join(BACKUP_DIR_NAME);
     fs::create_dir_all(&backup_dir)?;
     let source = resolve_backup_path(&backup_dir, path)?;
@@ -959,7 +964,7 @@ fn with_prepared_backup_database<T>(
     source: &Path,
     reader: impl FnOnce(&Database, &Path) -> RepositoryResult<T>,
 ) -> RepositoryResult<T> {
-    let import_dir = app.path().app_data_dir()?.join("import-work");
+    let import_dir = resolved_data_dir(app)?.join("import-work");
     fs::create_dir_all(&import_dir)?;
 
     match backup_extension(source) {

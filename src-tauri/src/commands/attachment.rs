@@ -1,6 +1,7 @@
 use std::collections::HashMap;
+use std::path::PathBuf;
 
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::db::attachment_repository::AttachmentRepository;
@@ -9,16 +10,16 @@ use crate::models::{
     Attachment, AttachmentTransferStatus, CreateAttachmentInput, CreateWebLinkAttachmentInput,
 };
 
+fn attachment_data_dir(database: &Database) -> Result<PathBuf, String> {
+    database.data_dir().map_err(|error| error.to_string())
+}
+
 #[tauri::command]
 pub fn list_task_attachments(
-    app: AppHandle,
     database: State<'_, Database>,
     task_id: String,
 ) -> Result<Vec<Attachment>, String> {
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|error| error.to_string())?;
+    let data_dir = attachment_data_dir(&database)?;
     AttachmentRepository::new(&database)
         .list_by_task(&data_dir, &task_id)
         .map_err(|error| error.to_string())
@@ -36,14 +37,10 @@ pub fn count_task_attachments(
 
 #[tauri::command]
 pub fn add_managed_attachment(
-    app: AppHandle,
     database: State<'_, Database>,
     input: CreateAttachmentInput,
 ) -> Result<Attachment, String> {
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|error| error.to_string())?;
+    let data_dir = attachment_data_dir(&database)?;
     AttachmentRepository::new(&database)
         .create_managed(&data_dir, input)
         .map_err(|error| error.to_string())
@@ -82,10 +79,7 @@ pub fn open_attachment(
     database: State<'_, Database>,
     id: String,
 ) -> Result<(), String> {
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|error| error.to_string())?;
+    let data_dir = attachment_data_dir(&database)?;
     let path = AttachmentRepository::new(&database)
         .resolve_local_path(&data_dir, &id)
         .map_err(|error| error.to_string())?;
@@ -100,10 +94,7 @@ pub fn reveal_attachment(
     database: State<'_, Database>,
     id: String,
 ) -> Result<(), String> {
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|error| error.to_string())?;
+    let data_dir = attachment_data_dir(&database)?;
     let path = AttachmentRepository::new(&database)
         .resolve_local_path(&data_dir, &id)
         .map_err(|error| error.to_string())?;

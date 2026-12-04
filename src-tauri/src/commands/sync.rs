@@ -79,7 +79,6 @@ pub async fn prune_revoked_sync_devices(
 
 #[tauri::command]
 pub fn export_sync_diagnostics(
-    app: AppHandle,
     database: State<'_, Database>,
 ) -> Result<String, String> {
     let connection = database.connect().map_err(|error| error.to_string())?;
@@ -120,9 +119,8 @@ pub fn export_sync_diagnostics(
         },
         "attachments": attachment_diagnostics,
     });
-    let export_dir = app
-        .path()
-        .app_data_dir()
+    let export_dir = database
+        .data_dir()
         .map_err(|error| error.to_string())?
         .join("exports");
     std::fs::create_dir_all(&export_dir).map_err(|error| error.to_string())?;

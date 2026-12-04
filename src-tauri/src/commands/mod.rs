@@ -8,6 +8,8 @@ pub mod list;
 pub mod notice;
 pub mod recurring;
 pub mod settings;
+#[cfg(desktop)]
+pub mod storage;
 pub mod sync;
 pub mod tag;
 pub mod task;

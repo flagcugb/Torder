@@ -88,7 +88,7 @@ const settingsPanels = [
     description: "备份、恢复、导入和导出",
     icon: DatabaseBackup,
     desktopOnly: true,
-    keywords: "备份 恢复 导入 导出 数据",
+    keywords: "备份 恢复 导入 导出 数据 存储 目录 位置 AppData",
   },
   {
     id: "shortcuts",

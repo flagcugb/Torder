@@ -26,6 +26,18 @@ export interface BackupImportResult {
 /** 迁移包恢复语义：merge 保留现有数据并补齐；replace 整库替换。 */
 export type ImportMode = "merge" | "replace";
 
+export interface StorageLocation {
+  currentPath: string;
+  defaultPath: string;
+  isCustom: boolean;
+}
+
+const MOCK_STORAGE_LOCATION: StorageLocation = {
+  currentPath: "mock://app-data/torder",
+  defaultPath: "mock://app-data/torder",
+  isCustom: false,
+};
+
 let browserBackupPaths: string[] = [];
 
 export function backupDatabase(): Promise<string> {
@@ -140,6 +152,34 @@ export function importMigrationPackage(
     return Promise.resolve(emptyImportResult());
   }
   return invoke<BackupImportResult>("import_migration_package", { path, mode });
+}
+
+export function getStorageLocation(): Promise<StorageLocation> {
+  if (!isTauri()) {
+    return Promise.resolve({ ...MOCK_STORAGE_LOCATION });
+  }
+  return invoke<StorageLocation>("get_storage_location");
+}
+
+export function migrateStorageDirectory(destination: string): Promise<void> {
+  if (!isTauri()) {
+    return Promise.resolve();
+  }
+  return invoke<void>("migrate_storage_directory", { destination });
+}
+
+export function restoreDefaultStorageDirectory(): Promise<void> {
+  if (!isTauri()) {
+    return Promise.resolve();
+  }
+  return invoke<void>("restore_default_storage_directory");
+}
+
+export function revealStorageDirectory(): Promise<void> {
+  if (!isTauri()) {
+    return Promise.resolve();
+  }
+  return invoke<void>("reveal_storage_directory");
 }
 
 function emptyImportResult(): BackupImportResult {

@@ -311,6 +311,12 @@
   line-height: 16px;
 }
 
+.settings-storage-path {
+  user-select: text;
+  -webkit-user-select: text;
+  word-break: break-all;
+}
+
 /* 控件列：默认贴右缘；Select 统一 176px 宽 ⇒ 同面板内宽度与右边界都一致 */
 .settings-row-control {
   display: flex;

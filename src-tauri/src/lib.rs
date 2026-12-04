@@ -11,6 +11,7 @@ mod mini;
 pub mod models;
 mod recurrence;
 pub mod runtime;
+pub mod storage;
 pub mod sync;
 #[cfg(desktop)]
 mod system_fonts;
@@ -165,7 +166,8 @@ pub fn run() {
                 }
             }
 
-            let database_path = app.path().app_data_dir()?.join("torder.sqlite");
+            let data_dir = storage::resolve_data_dir_for_app(app)?;
+            let database_path = data_dir.join(storage::DB_FILE_NAME);
             let database = Database::initialize(database_path.clone())?;
             runtime::scheduler::start(app.handle().clone(), database.clone());
             app.manage(database);
@@ -225,6 +227,14 @@ pub fn run() {
             commands::backup::export_backup_package,
             commands::backup::preview_migration_package,
             commands::backup::import_migration_package,
+            #[cfg(desktop)]
+            commands::storage::get_storage_location,
+            #[cfg(desktop)]
+            commands::storage::migrate_storage_directory,
+            #[cfg(desktop)]
+            commands::storage::restore_default_storage_directory,
+            #[cfg(desktop)]
+            commands::storage::reveal_storage_directory,
             commands::attachment::list_task_attachments,
             commands::attachment::count_task_attachments,
             commands::attachment::add_managed_attachment,

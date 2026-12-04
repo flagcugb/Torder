@@ -1,23 +1,38 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   open as openFileDialog,
   save as saveFileDialog,
 } from "@tauri-apps/plugin-dialog";
-import { FileDown, FileUp, HardDrive } from "lucide-react";
+import {
+  Copy,
+  FileDown,
+  FileUp,
+  FolderOpen,
+  FolderInput,
+  HardDrive,
+  RotateCcw,
+} from "lucide-react";
 import type { ToastKind } from "../../types/ui";
 import { usePresence } from "../../hooks/usePresence";
 import { ToggleSwitch } from "../common/ToggleSwitch";
+import { ConfirmDialog } from "./ConfirmDialog";
 import {
   backupDatabase,
   exportBackupPackage,
+  getStorageLocation,
   importMigrationPackage,
+  migrateStorageDirectory,
   previewMigrationPackage,
+  restoreDefaultStorageDirectory,
+  revealStorageDirectory,
   type BackupImportPreview,
   type ImportMode,
+  type StorageLocation,
 } from "../../services/backupService";
 import { upsertSetting } from "../../services/settingsService";
 import { isTauri } from "@tauri-apps/api/core";
 import { isMobile } from "../../utils/platform";
+import { normalizeError } from "../../utils/normalizeError";
 
 export function SettingsBackupSection({
   autoBackup,
@@ -31,12 +46,34 @@ export function SettingsBackupSection({
   onToast: (message: string, type: ToastKind) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [storageLocation, setStorageLocation] =
+    useState<StorageLocation | null>(null);
+  const [pendingDestination, setPendingDestination] = useState<string | null>(
+    null,
+  );
+  const [restoreRequested, setRestoreRequested] = useState(false);
   const [migrationPreview, setMigrationPreview] =
     useState<BackupImportPreview | null>(null);
   // 确认浮层走 usePresence（rendered + phase），避免裸条件渲染缺失退场动画
   const migrationPresence = usePresence(migrationPreview, 280);
+  const migrateConfirm = usePresence(pendingDestination, 220);
+  const restoreConfirm = usePresence(restoreRequested, 220);
   // 迁移包需要系统保存/打开对话框，浏览器 mock 没有该能力
   const migrationsAvailable = isTauri() && !isMobile();
+
+  useEffect(() => {
+    let cancelled = false;
+    void getStorageLocation()
+      .then((location) => {
+        if (!cancelled) setStorageLocation(location);
+      })
+      .catch(() => {
+        if (!cancelled) setStorageLocation(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleBackup() {
     setBusy(true);
@@ -118,8 +155,136 @@ export function SettingsBackupSection({
     }
   }
 
+  async function handlePickStorageDirectory() {
+    if (!migrationsAvailable) {
+      onToast("浏览器预览不会真正搬家", "info");
+      return;
+    }
+    try {
+      const selected = await openFileDialog({
+        title: "选择存储目录",
+        directory: true,
+        multiple: false,
+      });
+      if (!selected || Array.isArray(selected)) return;
+      setPendingDestination(selected);
+    } catch (error) {
+      onToast(`无法选择目录: ${normalizeError(error)}`, "error");
+    }
+  }
+
+  async function handleMigrateConfirm() {
+    const destination = pendingDestination;
+    if (!destination) return;
+    setBusy(true);
+    try {
+      await migrateStorageDirectory(destination);
+      onToast("存储位置已更改，应用即将重启", "success");
+      setPendingDestination(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRestoreConfirm() {
+    setBusy(true);
+    try {
+      await restoreDefaultStorageDirectory();
+      onToast("已恢复默认位置，应用即将重启", "success");
+      setRestoreRequested(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRevealDirectory() {
+    if (!migrationsAvailable) {
+      onToast("浏览器预览无法打开系统目录", "info");
+      return;
+    }
+    try {
+      await revealStorageDirectory();
+    } catch (error) {
+      onToast(`无法打开目录: ${normalizeError(error)}`, "error");
+    }
+  }
+
+  async function handleCopyPath() {
+    const path = storageLocation?.currentPath;
+    if (!path) return;
+    try {
+      await navigator.clipboard.writeText(path);
+      onToast("路径已复制", "success");
+    } catch {
+      onToast("无法复制路径", "error");
+    }
+  }
+
   return (
     <>
+      {!isMobile() && (
+        <section className="settings-section">
+          <h3 className="settings-section-title">存储位置</h3>
+          <div className="settings-row">
+            <div className="settings-row-copy">
+              <span className="settings-row-label">当前目录</span>
+              <span className="settings-row-desc settings-storage-path">
+                {storageLocation?.currentPath ?? "读取中…"}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="settings-row settings-row-action"
+            disabled={busy || !storageLocation}
+            onClick={() => void handleRevealDirectory()}
+          >
+            <span className="settings-row-label settings-row-nav-label">
+              <FolderOpen aria-hidden="true" className="icon-sm" />
+              打开目录
+            </span>
+          </button>
+          <button
+            type="button"
+            className="settings-row settings-row-action"
+            disabled={busy || !storageLocation}
+            onClick={() => void handleCopyPath()}
+          >
+            <span className="settings-row-label settings-row-nav-label">
+              <Copy aria-hidden="true" className="icon-sm" />
+              复制路径
+            </span>
+          </button>
+          <button
+            type="button"
+            className="settings-row settings-row-action"
+            disabled={busy}
+            onClick={() => void handlePickStorageDirectory()}
+          >
+            <span className="settings-row-label settings-row-nav-label">
+              <FolderInput aria-hidden="true" className="icon-sm" />
+              更改位置…
+            </span>
+          </button>
+          {storageLocation?.isCustom && (
+            <button
+              type="button"
+              className="settings-row settings-row-action"
+              disabled={busy}
+              onClick={() => setRestoreRequested(true)}
+            >
+              <span className="settings-row-label settings-row-nav-label">
+                <RotateCcw aria-hidden="true" className="icon-sm" />
+                恢复默认位置
+              </span>
+            </button>
+          )}
+          <p className="settings-section-hint">
+            更改后应用会重启。原目录不会自动删除，确认无误后再手动清理。
+          </p>
+        </section>
+      )}
+
       <section className="settings-section">
         <h3 className="settings-section-title">备份与迁移</h3>
         {/* 三条命令各自占一整行：动作就是行本身，不再一排方框挤在一条线上 */}
@@ -175,6 +340,36 @@ export function SettingsBackupSection({
           </div>
         </div>
       </section>
+
+      <ConfirmDialog
+        state={
+          migrateConfirm.rendered && migrateConfirm.value
+            ? {
+                title: "更改存储位置？",
+                body: `数据将复制到「${migrateConfirm.value}」，然后重启应用。原目录会保留，确认无误后再手动删除。`,
+                confirmText: "更改并重启",
+                onConfirm: handleMigrateConfirm,
+              }
+            : null
+        }
+        presence={migrateConfirm.phase}
+        onClose={() => setPendingDestination(null)}
+      />
+
+      <ConfirmDialog
+        state={
+          restoreConfirm.rendered
+            ? {
+                title: "恢复默认存储位置？",
+                body: "数据将复制回默认目录，然后重启应用。当前自定义目录会保留。",
+                confirmText: "恢复并重启",
+                onConfirm: handleRestoreConfirm,
+              }
+            : null
+        }
+        presence={restoreConfirm.phase}
+        onClose={() => setRestoreRequested(false)}
+      />
 
       {migrationPresence.rendered && migrationPresence.value && (
         <div
