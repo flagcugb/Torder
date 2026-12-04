@@ -159,7 +159,26 @@ export function TaskRow({
               <Flag aria-hidden="true" />
             </span>
           )}
-          <h3>
+          <h3
+            className={
+              !batchMode && !deleted ? "task-title-open" : undefined
+            }
+            onClick={(event) => {
+              if (batchMode || deleted) return;
+              event.stopPropagation();
+              onOpen(task);
+            }}
+            onKeyDown={(event) => {
+              if (batchMode || deleted) return;
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              event.stopPropagation();
+              onOpen(task);
+            }}
+            role={!batchMode && !deleted ? "button" : undefined}
+            tabIndex={!batchMode && !deleted ? 0 : undefined}
+            title={!batchMode && !deleted ? "编辑任务" : undefined}
+          >
             <HighlightedText text={task.title} query={searchQuery} />
           </h3>
           {/* D6：行内备注移除（忠于设计稿两行层级），备注在详情面板查看 */}

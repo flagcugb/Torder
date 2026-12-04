@@ -466,6 +466,14 @@ kbd {
   transition: color var(--motion-theme) var(--ease-standard);
 }
 
+.task-content h3.task-title-open {
+  cursor: pointer;
+}
+
+.task-content h3.task-title-open:hover {
+  color: var(--accent, var(--text-primary));
+}
+
 mark {
   border-radius: 3px;
   background: var(--highlight-bg);
