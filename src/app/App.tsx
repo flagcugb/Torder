@@ -24,11 +24,6 @@ import { listen } from "@tauri-apps/api/event";
 import { isTauri } from "@tauri-apps/api/core";
 import { applyAccentPreference, applyThemePreference } from "../utils/theme";
 import { saveAppSetting } from "../services/settingsService";
-import {
-  checkForUpdate,
-  dismissUpdatePrompt,
-  shouldShowUpdatePrompt,
-} from "../services/appService";
 import { listScope, useTaskStore, viewScope } from "../stores/taskStore";
 import { setFocusDndEnabled } from "../stores/focusStore";
 import type {
@@ -45,7 +40,6 @@ import {
   type AppSettings,
   type SavedTaskView,
   type ThemePreference,
-  type UpdateInfo,
 } from "../types/settings";
 import type { ConfirmState } from "../types/ui";
 import {
@@ -95,9 +89,6 @@ import { ShortcutsDialog } from "../components/dialog/ShortcutsDialog";
 import { ToastHost } from "../components/common/ToastHost";
 import { WindowTitleBar } from "../components/layout/WindowTitleBar";
 import { SavedViewDialog } from "../components/dialog/SavedViewDialog";
-import { UpdateDialog } from "../components/dialog/UpdateDialog";
-import packageJson from "../../package.json";
-
 import { useAppInit } from "../hooks/useAppInit";
 import { useAppDataLoaders } from "../hooks/useAppDataLoaders";
 import { useDialogManager } from "../hooks/useDialogManager";
@@ -155,11 +146,6 @@ function App() {
   // 阶段 D-3：独立全库搜索结果页（T-08）。
   const [searchViewActive, setSearchViewActive] = useState(false);
   const [createTaskInitialTitle, setCreateTaskInitialTitle] = useState("");
-  // 阶段 E：原生现代更新弹窗
-  const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
-  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
-  const updatePresence = usePresence(updateDialogOpen, 280);
-
   const dialog = useDialogManager();
   const {
     menuOpen,
@@ -864,17 +850,9 @@ function App() {
     () => setShortcutsOpen(true),
     [setShortcutsOpen],
   );
-  // 托盘「检查更新」：显式用户动作，与设置→关于的手动检查同语义——
-  // 不走启动静默检查那套「自然日免打扰」（用户主动点了就要看到结果）。
-  const handleFoundUpdate = useCallback((info: UpdateInfo) => {
-    setUpdateInfo(info);
-    setUpdateDialogOpen(true);
-  }, []);
   useTrayQuickAdd(openTaskCreateDialog, setAppError);
   useTrayNavigation({
     openSettingsDialog,
-    checkUpdate: checkForUpdate,
-    onFoundUpdate: handleFoundUpdate,
     onToast: pushToast,
   });
   useSyncLifecycle({
@@ -951,29 +929,6 @@ function App() {
     () => setFocusDndEnabled(settings.focusDndEnabled),
     [settings.focusDndEnabled],
   );
-
-  useEffect(() => {
-    // 移动端无桌面安装包更新机制，跳过启动静默检查
-    if (isMobile()) return;
-    let cancelled = false;
-    // 启动后延迟 3s 再检查：让首屏渲染和任务加载先完成，检查失败也完全静默。
-    const timer = window.setTimeout(() => {
-      void checkForUpdate()
-        .then((info) => {
-          if (cancelled || !info.hasUpdate) return;
-          if (!shouldShowUpdatePrompt(info.latestVersion)) return;
-          setUpdateInfo(info);
-          setUpdateDialogOpen(true);
-        })
-        .catch(() => {
-          // 启动静默检查失败不打扰用户，可到设置里手动检查。
-        });
-    }, 3000);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, []);
 
   async function handleSaveList(data: {
     id?: string;
@@ -1830,10 +1785,6 @@ function App() {
           onSyncWifiOnlyChange={setSyncWifiOnly}
           onSyncStatusChange={setSyncStatus}
           onToast={pushToast}
-          onOpenUpdateDialog={(info) => {
-            setUpdateInfo(info);
-            setUpdateDialogOpen(true);
-          }}
           onImportComplete={async () => {
             setLists(await listLists());
             await Promise.all([
@@ -1904,21 +1855,6 @@ function App() {
           presence={batchEditPresence.phase}
           onClose={() => setBatchEditOpen(false)}
           onSubmit={(patch) => void handleBatchUpdate(patch)}
-        />
-      )}
-
-      {updatePresence.rendered && (
-        <UpdateDialog
-          updateInfo={updateInfo}
-          currentVersion={packageJson.version}
-          presence={updatePresence.phase}
-          onClose={() => {
-            if (updateInfo?.latestVersion) {
-              dismissUpdatePrompt(updateInfo.latestVersion);
-            }
-            setUpdateDialogOpen(false);
-          }}
-          onToast={pushToast}
         />
       )}
 

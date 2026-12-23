@@ -35,7 +35,7 @@ import { SettingsDefaultsSection } from "./SettingsDefaultsSection";
 import { SettingsNotificationsSection } from "./SettingsNotificationsSection";
 import { SettingsShortcutsSection } from "./SettingsShortcutsSection";
 import { SettingsAboutExtras } from "./SettingsAboutExtras";
-import type { AppSettings, SettingsPanelId, UpdateInfo } from "../../types/settings";
+import type { AppSettings, SettingsPanelId } from "../../types/settings";
 import type { TaskList } from "../../types/database";
 
 type SettingsPanel = SettingsPanelId;
@@ -101,7 +101,7 @@ const settingsPanels = [
   {
     id: "about",
     title: "关于",
-    description: "版本信息与更新",
+    description: "版本信息与更新日志",
     descriptionMobile: "版本信息与开源许可",
     icon: Info,
     keywords: "版本 更新 日志 许可 开源 关于",
@@ -145,7 +145,6 @@ export function SettingsDialog({
   onSyncStatusChange,
   onToast,
   onImportComplete,
-  onOpenUpdateDialog,
 }: {
   autoBackup: boolean;
   settings: AppSettings;
@@ -168,7 +167,6 @@ export function SettingsDialog({
   onSyncStatusChange: (status: SyncStatus) => void;
   onToast: (message: string, type: ToastKind) => void;
   onImportComplete: () => Promise<void>;
-  onOpenUpdateDialog?: (info: UpdateInfo) => void;
 }) {
   const mobile = isMobile();
   const visiblePanels = settingsPanels.filter(
@@ -292,10 +290,7 @@ export function SettingsDialog({
 
         {meta.id === "about" && (
           <>
-            <SettingsAboutSection
-              onToast={onToast}
-              onOpenUpdateDialog={onOpenUpdateDialog}
-            />
+            <SettingsAboutSection />
             {/* F2 · T-11：更新日志 / 开源许可转正 */}
             <SettingsAboutExtras onToast={onToast} />
           </>

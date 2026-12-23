@@ -24,9 +24,7 @@ pub const SETTINGS_PANEL_ITEMS: &[(&str, &str)] = &[
 
 /// 托盘「设置」子菜单项的 id 前缀；前端据 `settings:` 之后的部分解析面板。
 const SETTINGS_ID_PREFIX: &str = "settings:";
-/// 「检查更新」菜单项 id（前端与设置→关于共用同一套更新弹窗）。
-const CHECK_UPDATE_ID: &str = "check-update";
-/// 托盘意图事件：payload 为 `TrayIntent`。设置直达与检查更新走同一个事件，
+/// 托盘意图事件：payload 为 `TrayIntent`。设置直达走这个事件，
 /// 前端只需一处 listen，且与 `take_tray_intent` 的返回值形状完全一致。
 const EVENT_TRAY_INTENT: &str = "tray-intent";
 
@@ -50,11 +48,11 @@ pub fn setup(app: &mut App) -> tauri::Result<()> {
         None::<&str>,
     )?;
 
-    // 设置子菜单：面板直达项 + 一根分隔 + 检查更新。
+    // 设置子菜单：面板直达项。
     // 每次点击都「显示主窗 + 派发事件」：只显示窗口用户到不了设置页，
     // 只派发事件则窗口若已隐藏会毫无反应（详见 PendingTrayIntent 的兜底）。
     let mut settings_entries: Vec<Box<dyn tauri::menu::IsMenuItem<tauri::Wry>>> =
-        Vec::with_capacity(SETTINGS_PANEL_ITEMS.len() + 2);
+        Vec::with_capacity(SETTINGS_PANEL_ITEMS.len());
     for (panel, label) in SETTINGS_PANEL_ITEMS {
         settings_entries.push(Box::new(MenuItem::with_id(
             app,
@@ -64,14 +62,6 @@ pub fn setup(app: &mut App) -> tauri::Result<()> {
             None::<&str>,
         )?));
     }
-    settings_entries.push(Box::new(PredefinedMenuItem::separator(app)?));
-    settings_entries.push(Box::new(MenuItem::with_id(
-        app,
-        CHECK_UPDATE_ID,
-        "检查更新",
-        true,
-        None::<&str>,
-    )?));
     let settings_refs: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = settings_entries
         .iter()
         .map(|item| item.as_ref())
@@ -119,8 +109,6 @@ pub fn setup(app: &mut App) -> tauri::Result<()> {
                 }
             } else if event.id() == "quit" {
                 app.exit(0);
-            } else if event.id() == CHECK_UPDATE_ID {
-                dispatch_intent(app, TrayIntent::CheckUpdate);
             } else if let Some(panel) = settings_panel_from_id(event.id().as_ref()) {
                 dispatch_intent(app, TrayIntent::OpenSettings { panel });
             }
@@ -166,12 +154,11 @@ pub fn show_main_window(app: &AppHandle) {
 /// 托盘意图：前端挂载晚于托盘点击时，靠它补发一次（见 `remember_intent`）。
 ///
 /// 序列化形状对齐 `models.rs` 的 camelCase 约定，前端按
-/// `{ kind: "openSettings", panel } | { kind: "checkUpdate" }` 判别联合解析。
+/// `{ kind: "openSettings", panel }` 判别联合解析。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum TrayIntent {
     OpenSettings { panel: String },
-    CheckUpdate,
 }
 
 /// 暂存最后一次托盘意图，供前端就绪后消费。
@@ -319,17 +306,26 @@ mod tests {
 
         // 就绪前：手动模拟 dispatch_intent 的暂存分支。
         assert!(!slot.ready.load(Ordering::SeqCst));
-        *slot.pending.lock().unwrap() = Some(TrayIntent::CheckUpdate);
+        *slot.pending.lock().unwrap() = Some(TrayIntent::OpenSettings {
+            panel: "about".to_owned(),
+        });
 
         // 就绪后取走兜底，且槽位清空。
         let taken = slot.pending.lock().unwrap().take();
-        assert_eq!(taken, Some(TrayIntent::CheckUpdate));
+        assert_eq!(
+            taken,
+            Some(TrayIntent::OpenSettings {
+                panel: "about".to_owned(),
+            })
+        );
         assert_eq!(slot.pending.lock().unwrap().take(), None);
 
         // 就绪后不再暂存：模拟前端已 ready 的 dispatch 分支。
         slot.ready.store(true, Ordering::SeqCst);
         if !slot.ready.load(Ordering::SeqCst) {
-            *slot.pending.lock().unwrap() = Some(TrayIntent::CheckUpdate);
+            *slot.pending.lock().unwrap() = Some(TrayIntent::OpenSettings {
+                panel: "about".to_owned(),
+            });
         }
         assert_eq!(
             slot.pending.lock().unwrap().take(),
@@ -346,8 +342,5 @@ mod tests {
         })
         .unwrap();
         assert_eq!(open, r#"{"kind":"openSettings","panel":"sync"}"#);
-
-        let update = serde_json::to_string(&TrayIntent::CheckUpdate).unwrap();
-        assert_eq!(update, r#"{"kind":"checkUpdate"}"#);
     }
 }

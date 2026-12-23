@@ -193,9 +193,9 @@ pub async fn fetch_update_manifest(source: Option<String>) -> Result<String, Str
         Some("gitee") => "https://gitee.com/api/v5/repos/yankelong/Torder/releases?per_page=100",
         Some("github") | None => {
             if cfg!(target_os = "android") {
-                "https://kelongyan.github.io/Torder/latest.json"
+                "https://flagcugb.github.io/Torder/latest.json"
             } else {
-                "https://api.github.com/repos/kelongyan/Torder/releases/latest"
+                "https://api.github.com/repos/flagcugb/Torder/releases/latest"
             }
         }
         Some(other) => return Err(format!("未知的更新源：{}", other)),

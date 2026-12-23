@@ -116,7 +116,7 @@ describe("parseUpdateManifest · GitHub Releases API", () => {
           {
             name: "Torder_2.7.5_x64-setup.exe",
             browser_download_url:
-              "https://github.com/kelongyan/Torder/releases/download/v2.7.5/Torder_2.7.5_x64-setup.exe",
+              "https://github.com/flagcugb/Torder/releases/download/v2.7.5/Torder_2.7.5_x64-setup.exe",
             digest:
               "sha256:adcc488d66dd689512e0cfb0d1fab890977be47480129c470c352b79b10df5b7",
           },

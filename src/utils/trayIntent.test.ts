@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   applyTrayIntent,
   isTrayIntent,
@@ -18,17 +18,17 @@ import { SETTINGS_PANEL_IDS } from "../types/settings";
  * `tray_settings_panels_match_frontend_contract` 钉住，两边成对。
  */
 describe("isTrayIntent（托盘意图守卫）", () => {
-  it("接受 Rust 实际产出的两种形状", () => {
+  it("接受 Rust 实际产出的形状", () => {
     // 与 tray.rs::tray_intent_serializes_as_tagged_union 的输出逐字对应
     expect(
       isTrayIntent(JSON.parse('{"kind":"openSettings","panel":"sync"}')),
     ).toBe(true);
-    expect(isTrayIntent(JSON.parse('{"kind":"checkUpdate"}'))).toBe(true);
   });
 
   it("拒绝缺失或非法的 kind", () => {
     expect(isTrayIntent({})).toBe(false);
     expect(isTrayIntent({ kind: "unknown" })).toBe(false);
+    expect(isTrayIntent({ kind: "checkUpdate" })).toBe(false);
     expect(isTrayIntent({ panel: "sync" })).toBe(false);
   });
 
@@ -62,19 +62,15 @@ function createDeps(
   deps: TrayIntentDeps;
   opened: string[];
   toasts: Array<{ message: string; kind: string }>;
-  found: unknown[];
 } {
   const opened: string[] = [];
   const toasts: Array<{ message: string; kind: string }> = [];
-  const found: unknown[] = [];
   const deps: TrayIntentDeps = {
     openSettingsDialog: (panel) => opened.push(panel),
-    checkUpdate: async () => ({ hasUpdate: false, latestVersion: "0.0.0" }),
-    onFoundUpdate: (info) => found.push(info),
     onToast: (message, kind) => toasts.push({ message, kind }),
     ...overrides,
   };
-  return { deps, opened, toasts, found };
+  return { deps, opened, toasts };
 }
 
 describe("applyTrayIntent（派发决策）", () => {
@@ -100,40 +96,5 @@ describe("applyTrayIntent（派发决策）", () => {
     expect(toasts).toEqual([
       { message: "无法识别的设置项：nope", kind: "error" },
     ]);
-  });
-
-  it("检查更新发现新版本：弹窗 + 提示", async () => {
-    const { deps, toasts, found } = createDeps({
-      checkUpdate: async () => ({ hasUpdate: true, latestVersion: "9.9.9" }),
-    });
-    applyTrayIntent({ kind: "checkUpdate" }, deps);
-    await vi.waitFor(() => expect(found).toHaveLength(1));
-    expect(toasts).toEqual([
-      { message: "发现新版本 v9.9.9", kind: "info" },
-    ]);
-  });
-
-  it("检查更新无新版本：只提示已是最新", async () => {
-    const { deps, toasts, found } = createDeps();
-    applyTrayIntent({ kind: "checkUpdate" }, deps);
-    await vi.waitFor(() => expect(toasts).toHaveLength(1));
-    expect(found).toEqual([]);
-    expect(toasts).toEqual([
-      { message: "当前已是最新版本", kind: "success" },
-    ]);
-  });
-
-  it("检查更新失败：提示失败原因，不抛给调用方", async () => {
-    const { deps, toasts, found } = createDeps({
-      checkUpdate: async () => {
-        throw new Error("network down");
-      },
-    });
-    // 不应 reject：托盘交互失败不能打断主界面
-    expect(() => applyTrayIntent({ kind: "checkUpdate" }, deps)).not.toThrow();
-    await vi.waitFor(() => expect(toasts).toHaveLength(1));
-    expect(found).toEqual([]);
-    expect(toasts[0]?.kind).toBe("error");
-    expect(toasts[0]?.message).toContain("network down");
   });
 });

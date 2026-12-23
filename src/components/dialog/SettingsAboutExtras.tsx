@@ -41,12 +41,12 @@ export function SettingsAboutExtras({
     [
       {
         label: "GitHub 仓库",
-        url: "https://github.com/kelongyan/Torder",
+        url: "https://github.com/flagcugb/Torder",
         icon: GitBranch,
       },
       {
         label: "问题反馈",
-        url: "https://github.com/kelongyan/Torder/issues",
+        url: "https://github.com/flagcugb/Torder/issues",
         icon: MessageSquare,
       },
     ];

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { SettingsPanelId, UpdateInfo } from "../types/settings";
+import type { SettingsPanelId } from "../types/settings";
 import { isMobile } from "../utils/platform";
 import {
   applyTrayIntent,
@@ -12,9 +12,6 @@ import {
 export interface UseTrayNavigationOptions {
   /** 打开设置弹窗并直达面板（`useDialogManager` 的 `openSettingsDialog`）。 */
   openSettingsDialog: (panel?: SettingsPanelId) => void;
-  /** 手动检查更新；发现新版本时应弹出更新弹窗，无更新/失败走 toast。 */
-  checkUpdate: () => Promise<UpdateInfo>;
-  onFoundUpdate: (info: UpdateInfo) => void;
   onToast: (message: string, kind: "info" | "success" | "error") => void;
 }
 
@@ -32,8 +29,6 @@ export interface UseTrayNavigationOptions {
  */
 export function useTrayNavigation({
   openSettingsDialog,
-  checkUpdate,
-  onFoundUpdate,
   onToast,
 }: UseTrayNavigationOptions): void {
   useEffect(() => {
@@ -46,8 +41,6 @@ export function useTrayNavigation({
     const handle = (intent: TrayIntent) => {
       applyTrayIntent(intent, {
         openSettingsDialog,
-        checkUpdate,
-        onFoundUpdate,
         onToast,
       });
     };
@@ -75,5 +68,5 @@ export function useTrayNavigation({
       cancelled = true;
       unlisten?.();
     };
-  }, [openSettingsDialog, checkUpdate, onFoundUpdate, onToast]);
+  }, [openSettingsDialog, onToast]);
 }
