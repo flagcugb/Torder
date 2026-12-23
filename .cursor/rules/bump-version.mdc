@@ -1,0 +1,16 @@
+---
+description: 每次修改代码都要同步提升应用补丁版本号
+alwaysApply: true
+---
+
+# 版本号
+
+每次对项目做出代码或配置修改时，把补丁版本加 1，并让下列文件保持同一版本：
+
+- `package.json`
+- `src-tauri/Cargo.toml`
+- `src-tauri/Cargo.lock` 里本包 `torder` 的 version
+- `src-tauri/tauri.conf.json`
+- `src-tauri/tauri.android.conf.json`
+
+只改文档、不改程序行为时不必升版本。同一轮修改只升一次。
